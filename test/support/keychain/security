@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// Stands in for macOS's `security` in the tests (DAYWATCH_SECRETS=keychain, this folder alone on the PATH for it):
+// nothing here reaches a Keychain. Each call is noted in $DW_SECURITY_LOG, one JSON line: its arguments and its pid.
+// `show-keychain-info` answers at once (exit 0). `find-generic-password` waits for ever, as the real one does on a
+// prompt asking to allow access that nobody answers ($DW_SECURITY_MODE=hang, the default), or answers that there is
+// no such item (exit 44, =none). Anything else: exit 64.
+import fs from 'node:fs';
+const args = process.argv.slice(2);
+fs.appendFileSync(process.env.DW_SECURITY_LOG, JSON.stringify({ args, pid: process.pid }) + '\n');
+if (args[0] === 'show-keychain-info') process.exit(0);
+if (args[0] === 'find-generic-password') {
+  if (process.env.DW_SECURITY_MODE === 'none') { process.stderr.write('security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain.\n'); process.exit(44); }
+  setInterval(() => {}, 1000);
+} else process.exit(64);

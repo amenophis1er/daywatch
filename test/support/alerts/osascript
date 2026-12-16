@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+// Stands in, in the tests, for the programs that show a notification or play a sound (osascript, afplay,
+// notify-send, pw-play, paplay; each a link to this file): nothing is shown or played. Each call is noted in
+// $DW_ALERTS_LOG, one JSON line: { program, args }.
+import fs from 'node:fs';
+import path from 'node:path';
+if (process.env.DW_ALERTS_LOG) fs.appendFileSync(process.env.DW_ALERTS_LOG, JSON.stringify({ program: path.basename(process.argv[1]), args: process.argv.slice(2) }) + '\n');

@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+// Stands in for launchctl in the tests (test/support/services/job.mjs: its state and the job): bootstrap, bootout,
+// enable, kickstart [-k] and print, for daywatch's label in the gui domain, as the real one answers them (exit 113 when
+// the job is not loaded, 5 when bootstrapped twice, 3 when booted out unloaded). RunAtLoad starts the job at bootstrap,
+// unless $DW_LAUNCHD_HOLD is set: loaded and not running, as launchd can leave a job. `print` says how many times it
+// was started (`runs`). $DW_SERVICE_FAIL_LOAD (a file's path): while that file is there, the next bootstrap removes it
+// and fails (exit 5), as a load refused once.
+import fs from 'node:fs';
+import { note, load, save, alive, start, stop } from './job.mjs';
+
+const argv = process.argv.slice(2);
+note('launchctl', argv);
+const st = load();
+const [cmd, ...rest] = argv;
+const unxml = (v) => v.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+function job() {
+  const text = fs.readFileSync(st.file, 'utf8');
+  const strings = (block) => [...block.matchAll(/<string>([^<]*)<\/string>/g)].map((m) => unxml(m[1]));
+  const args = strings(/<key>ProgramArguments<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(text)[1]);
+  const dict = /<key>EnvironmentVariables<\/key>\s*<dict>([\s\S]*?)<\/dict>/.exec(text)?.[1] || '';
+  const env = Object.fromEntries([...dict.matchAll(/<key>([^<]*)<\/key>\s*<string>([^<]*)<\/string>/g)].map((m) => [unxml(m[1]), unxml(m[2])]));
+  const one = (k) => unxml(new RegExp(`<key>${k}</key><string>([^<]*)</string>`).exec(text)[1]);
+  return { args, env, cwd: one('WorkingDirectory'), log: one('StandardOutPath') };
+}
+const notLoaded = () => { process.stderr.write(`Could not find service "com.daywatch.watch" in domain for user gui: ${process.getuid()}\n`); process.exit(113); };
+switch (cmd) {
+  case 'print': {
+    if (!st.loaded) notLoaded();
+    const running = alive(st.pid);
+    process.stdout.write(`${rest[0]} = {\n\tactive count = ${running ? 1 : 0}\n\tpath = ${st.file}\n\tstate = ${running ? 'running' : 'not running'}\n\truns = ${st.starts || 0}\n${running ? `\tpid = ${st.pid}\n` : ''}${st.starts && !running ? `\tlast exit code = ${st.lastExit ?? 1}\n` : ''}}\n`);
+    break;
+  }
+  case 'enable': break;
+  case 'bootstrap':
+    if (st.loaded) { process.stderr.write('Bootstrap failed: 5: Input/output error\n'); process.exit(5); }
+    if (process.env.DW_SERVICE_FAIL_LOAD && fs.existsSync(process.env.DW_SERVICE_FAIL_LOAD)) { fs.rmSync(process.env.DW_SERVICE_FAIL_LOAD); process.stderr.write('Bootstrap failed: 5: Input/output error\n'); process.exit(5); }
+    st.loaded = true;
+    st.file = rest[1];
+    st.starts = 0; // (launchd's runs count the starts of the job as loaded now)
+    if (!process.env.DW_LAUNCHD_HOLD) start(st, job());
+    break;
+  case 'bootout':
+    if (!st.loaded) { process.stderr.write('Boot-out failed: 3: No such process\n'); process.exit(3); }
+    stop(st);
+    st.loaded = false;
+    break;
+  case 'kickstart': {
+    if (!st.loaded) notLoaded();
+    const again = rest.includes('-k');
+    if (alive(st.pid) && again) stop(st);
+    if (!alive(st.pid)) start(st, job());
+    break;
+  }
+  default:
+    process.stderr.write(`stand-in launchctl: ${cmd} is not stood in for\n`);
+    process.exit(64);
+}
+save(st);

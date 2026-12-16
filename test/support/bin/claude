@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+// Stands in for the `claude` CLI in the tests (a rule's woken agent): no agent runs, nothing is asked of a model.
+// Each call is noted in $DW_AGENT_LOG, one JSON line: its arguments, its prompt (read from stdin), its folder, and
+// what its folder holds and its mode, and whether a password variable reached it. It then answers $DW_AGENT_ANSWER
+// (the digest) on stdout and exits 0, or waits $DW_AGENT_SLEEP_MS first, or exits $DW_AGENT_EXIT. With
+// $DW_AGENT_GRANDCHILD (a file), it first starts a process of its own that sleeps, and writes that one's pid there.
+// The MCP settings it is given (--mcp-config: JSON text inline, as daywatch gives them, or else a file's name, read)
+// are noted as they were (no server is started from them), and whether they came inline (mcpInline).
+//
+// `claude mcp …` (daywatch install-mcp) is noted in $DW_CLAUDE_LOG instead, one JSON line: its arguments and the
+// DAYWATCH_ variables of its environment. With $DW_CLAUDE_STATE (a JSON file: { <name>: { scope, command, args, env } })
+// it keeps registrations as the real one does: `add` refuses a name already there ("MCP server <name> already exists
+// in user config", exit 1), `remove` drops it, `get` shows it in the real one's words; $DW_CLAUDE_FAIL_ADDS (call
+// numbers, "1,2") makes those `add` calls fail for another reason. Without it, it registers nothing, prints one line,
+// and exits 0 (or $DW_CLAUDE_EXIT).
+import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+if (process.argv[2] === 'mcp') {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.startsWith('DAYWATCH_')));
+  const argv = process.argv.slice(2);
+  fs.appendFileSync(process.env.DW_CLAUDE_LOG, JSON.stringify({ args: argv, env, password: process.env.WAKE_TEST_PASSWORD ?? null }) + '\n');
+  const statePath = process.env.DW_CLAUDE_STATE;
+  if (!statePath) {
+    if (argv[1] === 'add') process.stdout.write('Added stdio MCP server (stand-in)\n');
+    process.exit(Number(process.env.DW_CLAUDE_EXIT || 0));
+  }
+  let state = {};
+  try { state = JSON.parse(fs.readFileSync(statePath, 'utf8')); } catch { /* none */ }
+  const save = () => fs.writeFileSync(statePath, JSON.stringify(state));
+  const sub = argv[1];
+  const rest = argv.slice(2);
+  const scopeAt = rest.indexOf('--scope');
+  const scope = scopeAt >= 0 ? rest.splice(scopeAt, 2)[1] : 'local';
+  if (sub === 'add') {
+    const countFile = `${statePath}.adds`;
+    const n = Number(fs.existsSync(countFile) ? fs.readFileSync(countFile, 'utf8') : 0) + 1;
+    fs.writeFileSync(countFile, String(n));
+    const dash = rest.indexOf('--');
+    const head = rest.slice(0, dash);
+    const name = head[0];
+    const envs = {};
+    for (let i = 1; i < head.length; i++) if (head[i] === '-e') { const [k, ...v] = head[++i].split('='); envs[k] = v.join('='); }
+    if (String(process.env.DW_CLAUDE_FAIL_ADDS || '').split(',').includes(String(n))) { process.stderr.write('Error: something else went wrong (stand-in)\n'); process.exit(1); }
+    if (state[name]) { process.stderr.write(`MCP server ${name} already exists in ${state[name].scope} config\n`); process.exit(1); }
+    const [command, ...args] = rest.slice(dash + 1);
+    state[name] = { scope, command, args, env: envs };
+    save();
+    process.stdout.write(`Added stdio MCP server ${name} with command: ${command} ${args.join(' ')} to ${scope} config\n`);
+    process.exit(0);
+  }
+  if (sub === 'remove') {
+    const name = rest[0];
+    if (!state[name]) { process.stderr.write(`No MCP server found with name: ${name}\n`); process.exit(1); }
+    delete state[name];
+    save();
+    process.stdout.write(`Removed MCP server ${name} from ${scope} config\n`);
+    process.exit(0);
+  }
+  if (sub === 'get') {
+    const name = rest[0];
+    const s = state[name];
+    if (!s) { process.stderr.write(`No MCP server found with name: ${name}\n`); process.exit(1); }
+    const scopeWords = s.scope === 'user' ? 'User config (available in all your projects)' : 'Local config (private to you in this project)';
+    const envLines = Object.entries(s.env || {}).map(([k, v]) => `    ${k}=${v}`);
+    process.stdout.write([`${name}:`, `  Scope: ${scopeWords}`, '  Status: ✓ Connected', '  Type: stdio', `  Command: ${s.command}`, `  Args: ${s.args.join(' ')}`, ...(envLines.length ? ['  Environment:', ...envLines] : []), '', `To remove this server, run: claude mcp remove "${name}" -s ${s.scope}`, ''].join('\n'));
+    process.exit(0);
+  }
+  process.exit(2);
+}
+const mcpAt = process.argv.indexOf('--mcp-config');
+let mcpConfig = null;
+const mcpArg = mcpAt > 0 ? process.argv[mcpAt + 1] : null;
+const mcpInline = typeof mcpArg === 'string' && mcpArg.trimStart().startsWith('{');
+try { mcpConfig = mcpArg == null ? null : JSON.parse(mcpInline ? mcpArg : fs.readFileSync(mcpArg, 'utf8')); } catch { mcpConfig = 'unreadable'; }
+if (process.env.DW_AGENT_GRANDCHILD) {
+  const g = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+  fs.writeFileSync(process.env.DW_AGENT_GRANDCHILD, String(g.pid));
+}
+let prompt = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (d) => { prompt += d; });
+process.stdin.on('end', () => {
+  fs.appendFileSync(process.env.DW_AGENT_LOG, JSON.stringify({ args: process.argv.slice(2), prompt, cwd: process.cwd(), cwdFiles: fs.readdirSync(process.cwd()), cwdMode: fs.statSync(process.cwd()).mode & 0o777, password: process.env.WAKE_TEST_PASSWORD ?? null, mcpConfig, mcpInline, woken: process.env.DAYWATCH_WOKEN_AGENT ?? null }) + '\n');
+  const answer = () => {
+    if (process.env.DW_AGENT_EXIT) process.exit(Number(process.env.DW_AGENT_EXIT));
+    process.stdout.write(process.env.DW_AGENT_ANSWER ?? 'the digest\n');
+  };
+  if (process.env.DW_AGENT_SLEEP_MS) setTimeout(answer, Number(process.env.DW_AGENT_SLEEP_MS));
+  else answer();
+});

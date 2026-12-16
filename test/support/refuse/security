@@ -1,0 +1,6 @@
+#!/bin/sh
+# Stands in, on the PATH of the tests (test/support/harness.mjs), for the programs the system folders hold that daywatch
+# may run and that a test does not stand in for otherwise (security, launchctl, systemctl, loginctl, journalctl, open,
+# xdg-open; each a link to this file): the real one is never reached. It runs nothing, says so and fails.
+echo "daywatch's tests: $(basename "$0") is not run here (no stand-in for it in this test)" >&2
+exit 69

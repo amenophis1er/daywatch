@@ -1,0 +1,6 @@
+#!/usr/bin/env node
+// Stands in for loginctl in the tests: `show-user <user> --property=Linger --value` answers $DW_LINGER (no by default).
+import { note } from './job.mjs';
+note('loginctl', process.argv.slice(2));
+if (process.argv[2] === 'show-user') process.stdout.write(`${process.env.DW_LINGER || 'no'}\n`);
+else process.exit(64);

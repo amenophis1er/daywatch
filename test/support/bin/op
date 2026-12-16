@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Stands in for the 1Password CLI in the tests: nothing here reaches 1Password.
+// What it holds is $HOME/.op-standin.json, written by the test:
+//   { "mode": "ok" | "locked" | "off", "token": "<the service account token it accepts>",
+//     "items": [{ "id", "title", "category", "vault": { "id", "name" }, "urls": [{ "href" }],
+//                 "fields": [{ "id", "label", "purpose", "type", "value" }] }] }
+// Each call is noted in $HOME/.op-calls, one JSON line: its arguments, and whether a token
+// was in its environment (never the token itself).
+import fs from 'node:fs';
+import path from 'node:path';
+const home = process.env.HOME;
+const args = process.argv.slice(2);
+const token = process.env.OP_SERVICE_ACCOUNT_TOKEN || null;
+fs.appendFileSync(path.join(home, '.op-calls'), JSON.stringify({ args, token: !!token }) + '\n');
+let db = { mode: 'ok', items: [] };
+try { db = JSON.parse(fs.readFileSync(path.join(home, '.op-standin.json'), 'utf8')); } catch {}
+const fail = (msg) => { fs.writeSync(2, `[ERROR] 2026/11/13 10:00:00 ${msg}\n`); process.exit(1); };
+// "noisy": op fails, and says everything it was given, and the secrets it holds (what a message must never repeat)
+if (db.mode === 'noisy') fail(`could not do "${args.join(' ')}" with ${JSON.stringify(db.items.flatMap((it) => (it.fields || []).map((f) => f.value)))} and token "${token}"`);
+if (token) { if (token !== db.token) fail('Validation: (failed to session.DecodeSACredentials), invalid token'); }
+else if (db.mode === 'locked') fail('authorization prompt dismissed, please try again');
+else if (db.mode === 'off') fail('error initializing client: connecting to desktop app: read: connection reset, make sure the CLI is correctly installed and Connect with 1Password CLI is enabled in the 1Password app');
+const opt = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : null; };
+const vaultOf = (v) => (it) => !v || it.vault.id === v || it.vault.name === v;
+const find = (ref, vault) => {
+  const hits = db.items.filter(vaultOf(vault)).filter((it) => it.id === ref || it.title === ref);
+  if (!hits.length) fail(`"${ref}" isn't an item. Specify the item with its UUID, name, or domain.`);
+  if (hits.length > 1) fail(`More than one item matches "${ref}".`);
+  return hits[0];
+};
+const fieldIs = (f, n) => f.id === n || (f.label || '').toLowerCase() === n.toLowerCase();
+if (args[0] === '--version') { fs.writeSync(1, '2.30.0\n'); process.exit(0); }
+if (args[0] === 'whoami') { fs.writeSync(1, 'URL: my.1password.example\n'); process.exit(0); }
+if (args[0] === 'read') {
+  const ref = args.find((a) => a.startsWith('op://'));
+  const parts = (ref || '').slice(5).split('/');
+  if (parts.length < 3) fail(`could not read secret '${ref}': error parsing secret reference`);
+  const [vault, item] = parts;
+  if (!db.items.some((it) => it.vault.id === vault || it.vault.name === vault)) fail(`could not read secret '${ref}': "${vault}" isn't a vault in this account`);
+  const it = find(item, vault);
+  const f = (it.fields || []).find((x) => fieldIs(x, parts[parts.length - 1]));
+  if (!f) fail(`could not read secret '${ref}': "${parts[parts.length - 1]}" isn't a field in the "${it.title}" item`);
+  fs.writeSync(1, f.value + (args.includes('--no-newline') ? '' : '\n'));
+  process.exit(0);
+}
+if (args[0] === 'item' && args[1] === 'get') {
+  const it = find(args[2], opt('--vault'));
+  const reveal = args.includes('--reveal');
+  const out = { ...it, fields: (it.fields || []).map((f) => (f.type === 'CONCEALED' && !reveal ? { ...f, value: undefined } : f)) };
+  // "revealUrls": what the item says once revealed (it was changed in between: what the snapshot must be checked on)
+  if (reveal && db.revealUrls?.[it.id]) out.urls = db.revealUrls[it.id].map((href) => ({ href }));
+  fs.writeSync(1, String(JSON.stringify(out)) + '\n');
+  process.exit(0);
+}
+if (args[0] === 'item' && args[1] === 'list') {
+  const cats = (opt('--categories') || '').toUpperCase().split(',').filter(Boolean);
+  fs.writeSync(1, String(JSON.stringify(db.items.filter((it) => !cats.length || cats.includes(it.category)).map(({ fields, ...rest }) => rest))) + '\n');
+  process.exit(0);
+}
+fail(`unknown command "${args.join(' ')}"`);

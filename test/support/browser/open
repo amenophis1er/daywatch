@@ -1,0 +1,5 @@
+#!/bin/sh
+# A stand-in for the program that opens the browser (open on macOS, xdg-open on Linux), first on the PATH of the
+# interface's tests: it opens nothing, and notes in $DW_BROWSER_LOG what it was asked to open and whether a password
+# an account reads from the environment (DW_TEST_SECRET_PW) reached it, one line each: <address> TAB <password|unset>.
+printf '%s\t%s\n' "$1" "${DW_TEST_SECRET_PW-unset}" >> "$DW_BROWSER_LOG"
