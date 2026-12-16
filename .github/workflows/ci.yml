@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # what npm would publish still carries the `daywatch` command (scripts/check-package.mjs)
+      - run: npm run check:package
 
   test-linux:
     name: test (linux, node ${{ matrix.node }}, allowed to fail)

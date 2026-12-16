@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 (2026-12-15)
+
+- The agenda: Enter pressed just after the events arrived could do nothing, the selected line being set a moment
+  after the screen was drawn. The selected line now comes from the event itself.
+- Linux: an editor that is killed is reported as killed (the shell there waits for it and gives a status, not a
+  signal); `events` no longer fails on a connection kept open to a watcher that was since restarted.
+- The package says its command as npm wants it (`bin/daywatch.js`), and a check before each release makes sure npm
+  corrects nothing and that the installed command runs.
+
 ## 0.1.0 (2026-12-15)
 
 The first public version. Node 22 or later; tested on macOS, meant for Linux too.

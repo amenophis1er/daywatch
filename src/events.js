@@ -237,7 +237,9 @@ export function currentCursor(signal) {
 
 function httpGet(pathname, timeoutS, signal) {
   return new Promise((resolve, reject) => {
-    const req = http.request({ socketPath: HTTP_SOCK, path: pathname, method: 'GET', timeout: timeoutS * 1000, signal }, (res) => {
+    // agent: false, a connection of its own for each request: one kept alive by the global agent (Node 20+) may be to a
+    // watcher since stopped or restarted, and a request written on it fails (EPIPE) though a watcher now answers
+    const req = http.request({ socketPath: HTTP_SOCK, path: pathname, method: 'GET', timeout: timeoutS * 1000, signal, agent: false }, (res) => {
       let body = '';
       res.on('data', (c) => (body += c));
       res.on('end', () => {

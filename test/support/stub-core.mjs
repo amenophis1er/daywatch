@@ -5,7 +5,8 @@
 // calendars, freebusy }, read again at each call) and notes each call in DW_STUB_LOG, one JSON line each:
 // { m: <method>, account, args, pid } (pid: which process asked, a command or the watcher). There is no push stream (the watcher polls), and a request (a rule's webhook) is
 // noted as { m: 'fetch' }, never sent. An event whose id holds "slow" is read only once a file named "release" is in
-// DAYWATCH_HOME (a test switches a setting while the read waits). An event whose id holds "flip" is an appointment
+// DAYWATCH_HOME (a test switches a setting while the read waits); with `eventsHeld` in the fixture, a listing of events
+// answers only once a file named "release-events" is there (the agenda filled after it is on screen). An event whose id holds "flip" is an appointment
 // the first time it is read and a meeting after (a tool reads it once, then the calendar function again). A reply
 // draft is kept (in this process) and read back like a message: addressed as a server would address it (reply: the
 // sender; reply-all: the sender and every To and Cc, the account's own address left out). A send (sendItem,
@@ -169,7 +170,11 @@ function client(account) {
     async draftReply(id, changeKey, body, o) { note('draftReply', account, [id, changeKey, body, o]); return keepDraft(id, body, false); },
     async draftReplyAll(id, changeKey, body, o) { note('draftReplyAll', account, [id, changeKey, body, o]); return keepDraft(id, body, true); },
     async findCalendars(o) { note('findCalendars', account, [o]); return f.calendars?.[account] || []; },
-    async findEvents(o) { note('findEvents', account, [o]); return events(); },
+    async findEvents(o) {
+      note('findEvents', account, [o]);
+      while (fixture().eventsHeld && !fs.existsSync(`${process.env.DAYWATCH_HOME}/release-events`)) await new Promise((r) => setTimeout(r, 20));
+      return events();
+    },
     async getEvent(id) {
       note('getEvent', account, [id]);
       while (/slow/.test(id) && !fs.existsSync(`${process.env.DAYWATCH_HOME}/release`)) await new Promise((r) => setTimeout(r, 20));

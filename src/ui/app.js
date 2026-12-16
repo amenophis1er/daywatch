@@ -341,10 +341,21 @@ export function App({ deps: given = {}, account: firstAccount = null, control = 
     for (let i = from; i >= 0 && i < rowsCal.length; i += dir) if (rowsCal[i].kind === 'event') return i;
     return -1;
   };
+  // the row selected, as drawn and as the keys act on it: found in this render from the selected event's id, since the
+  // effect below that stores the index runs only after the frame is drawn (a key pressed in between acts on the row on
+  // screen, not on an index left from the rows before the reload). No event chosen yet: the first still to come, as that
+  // effect will choose; the one selected gone: none, until that effect has said so and selected the one next to it.
+  const agendaRow = (() => {
+    const id = agendaSelId.current;
+    if (id != null) return rowsCal.findIndex((r) => r.kind === 'event' && r.ev.id === id);
+    const now = Date.now();
+    const n = rowsCal.findIndex((r) => r.kind === 'event' && Date.parse(r.ev.end) > now);
+    return n >= 0 ? n : eventIdx(0, 1);
+  })();
   const moveAgenda = (delta) => {
     if (!rowsCal.length) return;
     const dir = delta < 0 ? -1 : 1;
-    let n = agendaSel;
+    let n = agendaRow;
     for (let k = 0; k < Math.abs(delta); k++) {
       const m = eventIdx(n + dir, dir);
       if (m < 0) break;
@@ -703,8 +714,8 @@ export function App({ deps: given = {}, account: firstAccount = null, control = 
       else if (input === 'y') askAnswer('accept');
       else if (input === 't') askAnswer('tentative');
       else if (input === 'n') askAnswer('decline');
-      else if (input === 'j') { const i = eventIdx(agendaSel + 1, 1); if (i >= 0) { moveAgenda(1); openEvent(rowsCal[i].ev); } }
-      else if (input === 'k') { const i = eventIdx(agendaSel - 1, -1); if (i >= 0) { moveAgenda(-1); openEvent(rowsCal[i].ev); } }
+      else if (input === 'j') { const i = eventIdx(agendaRow + 1, 1); if (i >= 0) { moveAgenda(1); openEvent(rowsCal[i].ev); } }
+      else if (input === 'k') { const i = eventIdx(agendaRow - 1, -1); if (i >= 0) { moveAgenda(-1); openEvent(rowsCal[i].ev); } }
       return;
     }
     if (mode === 'agenda') {
@@ -716,7 +727,7 @@ export function App({ deps: given = {}, account: firstAccount = null, control = 
       else if (key.pageUp) moveAgenda(-listHeight);
       else if (input === 'g') moveAgenda(-rowsCal.length);
       else if (input === 'G') moveAgenda(rowsCal.length);
-      else if (key.return || input === 'l' || key.rightArrow) openEvent(rowsCal[agendaSel]?.ev);
+      else if (key.return || input === 'l' || key.rightArrow) openEvent(rowsCal[agendaRow]?.ev);
       else if (input === 'd') agenda.cycleDays();
       else if (input === 'a') agenda.cycleCalendar();
       else if (input === 'R') agenda.reload();
@@ -849,7 +860,7 @@ export function App({ deps: given = {}, account: firstAccount = null, control = 
       ? html`<Text wrap="truncate">  ${shown.map((l, i) => html`<Text key=${l.tag}><Text color=${l.color}>■ ${l.tag}</Text>${l.label.endsWith('(my calendar)') ? html`<Text dimColor> mine</Text>` : l.label !== l.tag ? html`<Text dimColor> ${truncate(l.label, 22)}</Text>` : null}${i < shown.length - 1 ? '   ' : ''}</Text>`)}</Text>`
       : null;
     return frame(agendaHeader,
-      html`<Box flexDirection="column" flexGrow=${1}>${legend}<${AgendaList} agenda=${agenda} rows=${rowsCal} sel=${agendaSel} top=${agendaTop} height=${listHeight - (legend ? 1 : 0)} cols=${size.cols} /></Box>`,
+      html`<Box flexDirection="column" flexGrow=${1}>${legend}<${AgendaList} agenda=${agenda} rows=${rowsCal} sel=${agendaRow} top=${agendaTop} height=${listHeight - (legend ? 1 : 0)} cols=${size.cols} /></Box>`,
       hint('j/k move · enter open · d 7/30 days/today · a calendar (all/mine/…) · R refresh · c/esc inbox · q quit'));
   }
 

@@ -82,7 +82,7 @@ test('the package: daywatch, public under MIT, what ships, the bin, mailcore, ht
   assert.deepEqual(pkg.engines, { node: '>=22' });
   assert.deepEqual(pkg.os, ['darwin', 'linux']);
   assert.equal(pkg.type, 'module');
-  assert.deepEqual(pkg.bin, { daywatch: './bin/daywatch.js' });
+  assert.deepEqual(pkg.bin, { daywatch: 'bin/daywatch.js' }, 'the form npm keeps when publishing ("./bin/daywatch.js" is removed: no command; npm run check:package)');
   assert.equal(pkg.dependencies.mailcore, 'npm:@amenophis1er/mailcore@^0.4.1');
   // html-to-text: a mail's HTML as terminal text (src/render.js); yaml: rules.yaml, its comments kept (src/rules-doc.js);
   // @modelcontextprotocol/sdk and zod: the MCP server and its tools' schemas (src/mcp-server.js; mailcore/tools takes zod);

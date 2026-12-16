@@ -385,6 +385,39 @@ test('hostile text in the calendar: a title, a location and an organizer cleaned
   await ui.done;
 });
 
+test('the agenda filled while it is on screen: Enter, pressed on the first frame that shows the event, opens it', async () => {
+  // the selection is chosen in an effect that runs after that frame is drawn: a key pressed in between acts on the row
+  // drawn (it once acted on the day's row above, and nothing opened)
+  const release = path.join(b.dir, 'release-events');
+  fs.rmSync(release, { force: true });
+  const start = new Date(Date.now() + 3600e3);
+  start.setUTCMinutes(0, 0, 0);
+  const ev = { id: 'cal:e1', changeKey: 'k1', subject: 'Standup', start: start.toISOString(), end: new Date(start.getTime() + 1800e3).toISOString(), isMeeting: true, organizerName: 'Organizer', organizerEmail: 'org@example.invalid', myResponse: 'NoResponseReceived', showAs: 'Busy', body: 'Agenda' };
+  fresh({ cal: { provider: 'ews', host: 'https://mail.example.invalid' } }, { messages: {}, events: { cal: [ev] }, calendars: { cal: [] }, eventsHeld: true });
+  try {
+    const ui = open();
+    await ui.see(/daywatch cal/);
+    ui.press('c');
+    await ui.see(/c\/esc inbox/);
+    assert.doesNotMatch(ui.frame(), /Standup/, 'the agenda on screen before its events');
+    // Enter pressed as soon as the frame that shows the event is written (before anything else runs)
+    const write = ui.screen.write.bind(ui.screen);
+    let pressed = false;
+    ui.screen.write = (data, cb) => {
+      const r = write(data, cb);
+      if (!pressed && /Standup/.test(ui.screen.frame())) { pressed = true; queueMicrotask(() => ui.press(KEY.enter)); }
+      return r;
+    };
+    fs.writeFileSync(release, '');
+    await ui.see(/Organizer:/);
+    assert.ok(pressed);
+    ui.press('q');
+    await ui.see(/c\/esc inbox/);
+    ui.press('q');
+    await ui.done;
+  } finally { fs.rmSync(release, { force: true }); }
+});
+
 // --- links ----------------------------------------------------------------------------
 
 test('a link: the confirmation shows the real target; Enter opens it with the browser in the cleaned environment; file: and javascript: are refused', async () => {

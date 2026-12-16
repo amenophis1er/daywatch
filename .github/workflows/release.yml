@@ -56,6 +56,8 @@ jobs:
             echo "published=$published"
           } >> "$GITHUB_OUTPUT"
       - run: npm ci
+      # with the npm that publishes: it would correct nothing, and the package carries the `daywatch` command
+      - run: npm run check:package
       - name: Pack
         id: pack
         run: |

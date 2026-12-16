@@ -166,7 +166,9 @@ test('at the time limit the agent is ended with everything it started (its proce
   const pidFile = path.join(home, 'grandchild-1.pid');
   let grandchild = null;
   try {
-    await wake({ name: 'Slow', senders: 'eve', wake: {} }, evil, { env: { DW_AGENT_SLEEP_MS: '20000', DW_AGENT_GRANDCHILD: pidFile }, timeLimitMs: 500, waitFor: 'agent ended' });
+    // (a time limit the stand-in, a Node process, starts its own one and writes its pid well within, even on a loaded
+    // machine: 500 ms was once not enough, and it was ended before it had started anything)
+    await wake({ name: 'Slow', senders: 'eve', wake: {} }, evil, { env: { DW_AGENT_SLEEP_MS: '20000', DW_AGENT_GRANDCHILD: pidFile }, timeLimitMs: 3000, waitFor: 'agent ended' });
     grandchild = Number(fs.readFileSync(pidFile, 'utf8'));
     await until(() => !alive(grandchild), 8000).catch(() => {});
     assert.equal(alive(grandchild), false, 'what the agent started is gone too');

@@ -1,6 +1,6 @@
 {
   "name": "daywatch",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Mail and calendar from the command line, for people who live in a terminal and for coding agents.",
   "keywords": [
     "email",
@@ -37,7 +37,7 @@
     "linux"
   ],
   "bin": {
-    "daywatch": "./bin/daywatch.js"
+    "daywatch": "bin/daywatch.js"
   },
   "files": [
     "bin/",
@@ -46,7 +46,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "check:package": "node scripts/check-package.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

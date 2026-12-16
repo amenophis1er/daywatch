@@ -61,7 +61,10 @@ export function composeInEditor(msg, { all = false, quote } = {}) {
   try {
     // the text only of an editor that exited with 0, neither killed nor failed to start
     if (r.error || r.signal || r.status !== 0) {
-      const how = r.error ? r.error.message : r.signal ? `ended by ${r.signal}` : `exit status ${r.status}`;
+      // an editor killed under a shell that waits for it rather than becoming it (dash, Linux's /bin/sh) is told as the
+      // shell's status 128 + the signal's number: said as the signal, as it is where the shell becomes the editor (macOS)
+      const viaShell = r.status > 128 ? Object.keys(os.constants.signals).find((s) => os.constants.signals[s] === r.status - 128) : null;
+      const how = r.error ? r.error.message : r.signal ? `ended by ${r.signal}` : viaShell ? `ended by ${viaShell}` : `exit status ${r.status}`;
       throw new Error(`the edit was abandoned (${editor}: ${how}): nothing was saved or sent`);
     }
     const text = fs.readFileSync(file, 'utf8');
