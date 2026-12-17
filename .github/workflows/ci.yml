@@ -1,10 +1,9 @@
 # The gate: every push to main, every pull request, and before a release (release.yml calls it). The suite on the
 # oldest Node daywatch supports and the current one.
 #
-# The suite has only ever been run on macOS, so macOS is the gate. Linux runs as a second job that is allowed to
-# fail (continue-on-error): daywatch is meant to work there (systemd user units, the secrets file, notify-send and
-# PipeWire/PulseAudio for alerts), but nobody has yet made the suite pass on it, and this job is how that will be
-# found out. When it passes steadily, drop continue-on-error.
+# macOS and Linux are both the gate: the suite passes on each (Linux since 0.1.1), and a failure on either stops
+# a release. On Linux daywatch uses systemd user units, the secrets file, and notify-send with PipeWire or
+# PulseAudio for alerts.
 name: ci
 on:
   push:
@@ -36,10 +35,9 @@ jobs:
       - run: npm run check:package
 
   test-linux:
-    name: test (linux, node ${{ matrix.node }}, allowed to fail)
+    name: test (linux, node ${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    continue-on-error: true   # not yet known to pass on Linux: see the comment at the top
     strategy:
       fail-fast: false
       matrix:

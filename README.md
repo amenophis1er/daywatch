@@ -31,9 +31,10 @@ Node 22 or later, on macOS or Linux.
 npm install -g daywatch
 ```
 
-It is developed and tested on macOS. Linux is meant to work (a systemd user unit for the service, a secrets file in
-place of the Keychain, `notify-send` and PipeWire or PulseAudio for alerts), but the test suite has not yet been run
-there: its CI job on Linux is allowed to fail until it passes. Reports from Linux are welcome.
+It is developed on macOS, and its test suite runs on macOS and on Linux at each change. On Linux it uses a systemd
+user unit for the service, a secrets file in place of the Keychain, and `notify-send` with PipeWire or PulseAudio
+for alerts. Those parts are tested with stand-ins: on a real Linux desktop they have not yet been tried by hand, and
+reports are welcome.
 
 ## A five-minute start
 
