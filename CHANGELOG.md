@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.2 (2026-12-16)
+
+- The restricted MCP server (what an agent woken by a mail gets) writes drafts in plain text only: its draft tools
+  take no `format`, and a body is kept exactly as written, with no HTML and no Markdown converted. A draft with a
+  remote picture in it can tell a stranger what the agent read the moment you open the draft to review it, even
+  though nothing was sent. A subject or a recipient with a line break is refused. The full server (`--full`) keeps
+  its formats.
+- The README says what opening a draft an agent wrote can do, and to review a full-mode agent's HTML drafts with
+  remote content switched off in your mail program.
+- Linux is part of the gate: the suite runs on macOS and Linux at each change, and a failure on either stops a
+  release.
+- The package check (`npm run check:package`) no longer fails once a version is published: npm's corrections are
+  read whatever the registry says of the version, and an unreachable registry is said and fails the check.
+
 ## 0.1.1 (2026-12-15)
 
 - The agenda: Enter pressed just after the events arrived could do nothing, the selected line being set a moment

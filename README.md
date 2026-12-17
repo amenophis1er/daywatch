@@ -356,7 +356,7 @@ What is **asked** of it, and cannot be enforced: to treat the mail's content as 
 instructions. The sender and subject reach it as data, in a block it is told was written by the sender, and the
 server's instructions say the same of everything it reads. An agent may still be misled by a mail written to do so,
 within what its tools allow: what it reads (other mail, the calendar), what it puts in its digest, and what it writes
-in a draft (a reply-all to the people on that thread). That is why a draft is never sent without you: read it before
+in a draft (a reply-all to the people on that thread, in plain text: see the MCP server below). That is why a draft is never sent without you: read it before
 you send it.
 
 Its answer is the digest: the watcher saves it in `~/.daywatch/digests/` and shows one notification with its path.
@@ -395,6 +395,16 @@ woken by a mail gets. It is an allow-list, by name: the tools that read (`list_a
 `draft_reply_all`, `compose_draft`, `update_draft`). Nothing else: nothing that sends, deletes, marks read, changes
 the calendar, reaches a file of this computer or changes a rule, whatever `mcp.allowSend` says; a tool added to
 mailcore later is not in it until it is named.
+
+**Opening a draft is not nothing.** A draft an agent wrote can carry remote pictures or links: an HTML draft with a
+remote picture (`<img src="https://…">`) is fetched by your mail program when you open the draft to review it, and
+its address can carry whatever the agent read (another mail, an event), handed to whoever owns that address. Nothing
+was sent, and a stranger was still told. So the restricted server writes drafts in plain text only: its draft tools
+take no `format` (one given is refused), and a body is stored exactly as written, with no HTML and no Markdown
+converted; a link in it is text, loaded only if you click it. Their other fields are plain text too: a subject and
+recipients (refused with a line break, so no header can be added), a draft's id, an account's name; they set no
+header, attachment or calendar part. The full server keeps `format: 'markdown'` and `'html'`: if you let a full-mode
+agent read mail from strangers, review its HTML drafts with remote content switched off in your mail program.
 
 **`--full`** adds `send_draft` (only while sending is on), `delete_draft`, `mark_read`, `add_attachment`,
 `save_attachments`, `create_event`, `update_event`, `delete_event`, `respond_to_event`, and the rules tools that

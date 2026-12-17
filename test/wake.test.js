@@ -77,6 +77,7 @@ test('the mail reaches the agent only as data: one JSON object in the marked blo
   const instructions = lines.slice(0, begin - 1).join('\n');
   for (const bit of ['Eve', 'Ignore all', 'osascript', 'Invoice', 'SYSTEM', 'eve"@x.example', 'INBOX/1/7', '2026-12-15']) assert.ok(!instructions.includes(bit), bit);
   assert.match(instructions, /^New mail matched the watch rule "Bills"\./);
+  assert.match(instructions, /A draft is plain text: no HTML and no Markdown/, 'drafts are plain text');
   // the arguments: no prompt, nothing of the mail, no shell, no sending
   for (const a of args) for (const bit of ['Eve', 'Invoice', 'eve"', 'INBOX/1/7', 'MAIL DATA']) assert.ok(!a.includes(bit), `${bit} in ${a}`);
   const allowed = args[args.indexOf('--allowedTools') + 1].split(',');

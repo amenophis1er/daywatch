@@ -48,7 +48,8 @@ const PROMPT_DRAFT_STEP = `
 
 If the mail asks the recipients to acknowledge or pick up a task, create a
 reply-all DRAFT (draft_reply_all) acknowledging it. Do NOT send anything —
-drafts only.`;
+drafts only. A draft is plain text: no HTML and no Markdown (the draft tools
+keep the body exactly as written).`;
 
 const PROMPT_FOOTER = `
 

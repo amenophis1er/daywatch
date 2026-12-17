@@ -1,6 +1,6 @@
 {
   "name": "daywatch",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Mail and calendar from the command line, for people who live in a terminal and for coding agents.",
   "keywords": [
     "email",
